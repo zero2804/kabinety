@@ -2,21 +2,40 @@
 // для программы «Свободные кабинеты».
 // Запуск: node scripts/fetch-edupage.mjs [адрес_школы]   (по умолчанию bmutimetable)
 import { mkdir, writeFile } from 'node:fs/promises';
+import net from 'node:net';
+import dns from 'node:dns';
+
+// Сервер EduPage иногда отвечает медленно: стандартные 0,25 с на подключение в Node — мало.
+net.setDefaultAutoSelectFamily(false);
+dns.setDefaultResultOrder('ipv4first');
 
 const SCHOOL = process.argv[2] || process.env.EDUPAGE_SCHOOL || 'bmutimetable';
 const BASE = `https://${SCHOOL}.edupage.org`;
 const OUT = new URL('../data/edupage.json', import.meta.url);
 
-async function call(path, args) {
+async function callOnce(path, args) {
   const res = await fetch(BASE + path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json; charset=UTF-8', 'User-Agent': 'kabinety-timetable-sync' },
-    body: JSON.stringify({ __args: args, __gsh: '00000000' })
+    body: JSON.stringify({ __args: args, __gsh: '00000000' }),
+    signal: AbortSignal.timeout(60000)
   });
   if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
   const j = await res.json();
   if (j.r === undefined) throw new Error(`${path}: неожиданный ответ`);
   return j.r;
+}
+// до 5 попыток с паузами 10, 20, 40, 60 с — на случай временных сбоев сети
+async function call(path, args) {
+  const waits = [10, 20, 40, 60];
+  for (let k = 0; ; k++) {
+    try { return await callOnce(path, args); }
+    catch (e) {
+      if (k >= waits.length) throw e;
+      console.log(`Попытка ${k + 1} не удалась (${e.cause?.code || e.message}), повтор через ${waits[k]} с…`);
+      await new Promise(r => setTimeout(r, waits[k] * 1000));
+    }
+  }
 }
 
 // 1) какое расписание сейчас действует

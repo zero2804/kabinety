@@ -29,10 +29,19 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Забрать расписание с EduPage
+        id: fetch
+        continue-on-error: true
         run: node scripts/fetch-edupage.mjs
+
+      # EduPage недоступен — публикуем сайт с прошлым расписанием, чтобы он не сломался
+      - name: Взять прошлое расписание, если EduPage не ответил
+        if: steps.fetch.outcome == 'failure'
+        run: |
+          mkdir -p data
+          curl -fsSL --retry 3 "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/edupage.json" -o data/edupage.json
 
       - name: Собрать сайт
         run: |
@@ -59,3 +68,10 @@ jobs:
             git commit --allow-empty -m "keepalive: автообновление расписания"
             git push
           fi
+
+      # Сайт опубликован, но расписание не обновилось — помечаем запуск ошибкой, GitHub пришлёт письмо
+      - name: Сообщить, что EduPage не ответил
+        if: steps.fetch.outcome == 'failure'
+        run: |
+          echo "::error::Не удалось забрать расписание с EduPage — на сайте осталось прошлое. Следующая попытка через 3 часа."
+          exit 1
