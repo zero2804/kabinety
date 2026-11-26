@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Вариант В — Шахматка</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  .wrap { max-width: 1000px; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  h1 { font-size: 24px; margin: 0; }
+  .legend { display: flex; gap: 14px; font-size: 13px; color: var(--muted); align-items: center; }
+  .legend i { display: inline-block; width: 14px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .toggle { display: flex; align-items: center; gap: 8px; font-size: 14px; margin: 10px 2px; }
+  .board { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); padding: 6px 12px 12px; margin-top: 10px; }
+  .hours, .row { display: grid; grid-template-columns: 64px 1fr; align-items: center; }
+  .hours { position: sticky; top: 0; background: var(--card); z-index: 3; padding: 8px 0 6px; border-bottom: 1px solid var(--line); }
+  .hours .scale { position: relative; height: 16px; }
+  .hours .scale span { position: absolute; transform: translateX(-50%); font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .floor { font-size: 12px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: 12px 0 4px; }
+  .row { height: 34px; }
+  .row .nm { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+  .row .nm small { display: block; font-weight: 500; font-size: 9px; color: var(--muted); text-transform: uppercase; line-height: 1; }
+  .track { position: relative; height: 24px; background: var(--free-bg); border-radius: 6px; cursor: pointer; }
+  .blk { position: absolute; top: 0; bottom: 0; background: var(--busy); border-radius: 5px; color: #fff; font-size: 10.5px; line-height: 24px; padding: 0 5px;
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border: 1px solid var(--card); }
+  .nowline { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--accent); border-radius: 1px; z-index: 2; pointer-events: none; }
+  .row.freeNow .nm { color: var(--free); }
+  @media (max-width: 520px) { .hours .scale span.odd { display: none; } }
+  .summary { font-size: 15px; margin: 2px 2px 0; }
+  .summary b { color: var(--free); }
+</style></head>
+<body><div class="wrap">
+  <a class="back" href="./">← все варианты</a>
+  <div class="top"><h1>Кабинеты на день</h1>
+    <div class="legend"><span><i style="background:var(--free-bg)"></i>свободен</span><span><i style="background:var(--busy)"></i>занят</span><span><i style="background:var(--accent);width:3px"></i>сейчас</span></div></div>
+  <div id="app" class="muted">Загружаю расписание…</div>
+</div>
+<script src="common.js"></script>
+<script>
+let D, date, onlyFree = false;
+const app = document.getElementById('app');
+
+function render() {
+  const t = now(); const day = date.getDay(); const isToday = date.toDateString() === t.toDateString();
+  const P = D.periods, T0 = P[0].start, T1 = P[P.length - 1].end, pct = m => ((m - T0) / (T1 - T0) * 100).toFixed(3) + '%';
+  const mins = t.getHours() * 60 + t.getMinutes();
+  const showNow = isToday && mins >= T0 && mins <= T1;
+  const curN = showNow ? periodAt(D, mins).p?.n : null;
+
+  const days = [1, 2, 3, 4, 5, 6].filter(dd => [...D.idx.keys()].some(k => k.startsWith(dd + '|'))).map(dd => {
+    const d = new Date(t); d.setHours(12); d.setDate(d.getDate() + ((dd - t.getDay() + 7) % 7)); return d; });
+
+  // занятые блоки кабинета: подряд идущие часы одного занятия склеиваем
+  const blocks = r => {
+    const out = [];
+    for (const p of P) {
+      const ls = at(D, day, p.n, r); if (!ls) continue;
+      const key = ls.map(l => l.subject + l.group).join('|'); const last = out[out.length - 1];
+      if (last && last.key === key && last.end === p.start) last.end = p.end;
+      else out.push({ key, start: p.start, end: p.end, l: ls[0], n: p.n });
+    }
+    return out;
+  };
+  const freeNow = r => curN != null && !at(D, day, curN, r);
+  const list = D.rooms.filter(r => !onlyFree || freeNow(r));
+  const floors = new Map(); for (const r of list) { const f = floorOf(r) ?? 0; if (!floors.has(f)) floors.set(f, []); floors.get(f).push(r); }
+  const freeCount = curN != null ? D.rooms.filter(freeNow).length : null;
+
+  const hoursHtml = P.map((p, i) => `<span class="${i % 2 ? 'odd' : ''}" style="left:${pct(p.start)}">${hm(p.start).replace(':00', '')}</span>`).join('') + `<span style="left:100%">${hm(T1).replace(':00', '')}</span>`;
+  app.innerHTML = `
+    <div class="chips">${days.map(d => `<button class="chip ${d.toDateString() === date.toDateString() ? 'on' : ''}" data-day="${d.toISOString()}">${d.toDateString() === t.toDateString() ? 'Сегодня' : DAYS_SHORT[d.getDay()] + ' ' + d.getDate()}</button>`).join('')}</div>
+    ${freeCount != null ? `<p class="summary">Сейчас ${hm(mins)} — свободно <b>${freeCount}</b> из ${D.rooms.length}</p>` : ''}
+    ${curN != null ? `<label class="toggle"><input type="checkbox" id="of" ${onlyFree ? 'checked' : ''}> Показать только свободные сейчас</label>` : ''}
+    <div class="board">
+      <div class="hours"><div></div><div class="scale">${hoursHtml}</div></div>
+      ${[...floors.keys()].sort((a, b) => a - b).map(f => `<div class="floor">${f ? f + ' этаж' : 'Другие'}</div>` + floors.get(f).map(r => {
+        const rp = roomParts(r);
+        return `<div class="row ${freeNow(r) ? 'freeNow' : ''}"><div class="nm" data-room="${esc(r)}">${rp.sub ? `<small>${esc(rp.sub)}</small>` : ''}${esc(rp.main)}</div>
+          <div class="track" data-room="${esc(r)}">${blocks(r).map(b => `<div class="blk" style="left:${pct(b.start)};width:calc(${pct(b.end)} - ${pct(b.start)})" title="${esc(b.l.subject + ' · ' + b.l.group)}">${esc(b.l.group)}</div>`).join('')}
+          ${showNow ? `<div class="nowline" style="left:${pct(mins)}"></div>` : ''}</div></div>`;
+      }).join('')).join('')}
+    </div>`;
+  app.querySelectorAll('[data-day]').forEach(b => b.onclick = () => { date = new Date(b.dataset.day); render(); });
+  app.querySelectorAll('[data-room]').forEach(b => b.onclick = () => openRoom(D, b.dataset.room, day, curN));
+  const of = document.getElementById('of'); if (of) of.onchange = () => { onlyFree = of.checked; render(); };
+}
+
+(async () => {
+  D = await loadData(); initSheet();
+  if (!D.rooms.length) { app.textContent = 'Нет расписания.'; return; }
+  const t = now(); const mins = t.getHours() * 60 + t.getMinutes();
+  const todayHas = [...D.idx.keys()].some(k => k.startsWith(t.getDay() + '|'));
+  date = todayHas && periodAt(D, mins).state !== 'after' ? t : nextStudyDay(D, new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1, 12));
+  render(); setInterval(() => { if (!document.querySelector('.sheet.open')) render(); }, 60000);
+})();
+</script></body></html>

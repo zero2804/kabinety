@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Вариант Б — Найти кабинет</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  h1 { font-size: 28px; margin: 4px 0 18px; letter-spacing: -.5px; }
+  .q { margin-bottom: 16px; }
+  .q label { display: block; font-weight: 600; margin: 0 2px 8px; }
+  .result-head { display: flex; justify-content: space-between; align-items: baseline; margin: 22px 2px 10px; }
+  .result-head b { font-size: 20px; }
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .item { display: flex; align-items: center; gap: 14px; background: var(--card); border: 0; border-radius: var(--r); padding: 12px 14px; box-shadow: var(--shadow); text-align: left; width: 100%; }
+  .item .name { width: 74px; flex: none; }
+  .item .name b { display: block; font-size: 20px; }
+  .item .name i { font-style: normal; font-size: 11px; color: var(--muted); text-transform: uppercase; }
+  .item .info { flex: 1; min-width: 0; }
+  .item .info .span { font-weight: 600; color: var(--free); font-size: 15px; }
+  .bar { display: flex; gap: 2px; margin-top: 6px; }
+  .bar span { flex: 1; height: 8px; border-radius: 2px; background: var(--free-bg); }
+  .bar span.b { background: var(--busy); opacity: .55; }
+  .bar span.w { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .bar span.w:not(.b) { background: var(--free); }
+  .ticks { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); margin-top: 3px; }
+  .empty { text-align: center; padding: 30px 10px; color: var(--muted); background: var(--card); border-radius: var(--r); }
+  .filters { display: flex; flex-direction: column; gap: 8px; }
+  .chip.sm { padding: 6px 12px; font-size: 14px; }
+</style></head>
+<body><div class="wrap">
+  <a class="back" href="./">← все варианты</a>
+  <h1>Найти свободный кабинет</h1>
+  <div id="app" class="muted">Загружаю расписание…</div>
+</div>
+<script src="common.js"></script>
+<script>
+let D; const S = { date: null, start: null, len: 2, type: 'all', floor: 'all' };
+const app = document.getElementById('app');
+
+function render() {
+  const t = now(); const day = S.date.getDay(); const isToday = S.date.toDateString() === t.toDateString();
+  const mins = t.getHours() * 60 + t.getMinutes();
+  const P = D.periods; const idxOf = n => P.findIndex(p => p.n === n);
+  // «Сейчас» доступно, только если сегодня ещё идут пары
+  const curPa = isToday ? periodAt(D, mins) : null;
+  const canNow = curPa && curPa.state !== 'after';
+  if (S.start == null || (S.start === 'now' && !canNow)) S.start = canNow ? 'now' : P[0].n;
+  const startN = S.start === 'now' ? curPa.p.n : S.start;
+  const i0 = idxOf(startN), len = Math.min(S.len === 'day' ? P.length - i0 : S.len, P.length - i0);
+  const win = P.slice(i0, i0 + len);
+
+  const days = [1, 2, 3, 4, 5, 6].filter(dd => [...D.idx.keys()].some(k => k.startsWith(dd + '|'))).map(dd => {
+    const d = new Date(t); d.setHours(12); d.setDate(d.getDate() + ((dd - t.getDay() + 7) % 7)); return d;
+  });
+  const types = [...new Set(D.rooms.map(r => roomParts(r).sub).filter(Boolean))];
+  const floors = [...new Set(D.rooms.map(floorOf).filter(f => f != null))].sort();
+
+  const fits = D.rooms.filter(r =>
+    (S.type === 'all' || roomParts(r).sub === S.type) && (S.floor === 'all' || floorOf(r) === S.floor) &&
+    win.every(p => !at(D, day, p.n, r)));
+  // сколько кабинет свободен вокруг выбранного окна — чтобы сортировать «самые свободные» выше
+  const spanOf = r => {
+    let a = i0; while (a > 0 && !at(D, day, P[a - 1].n, r)) a--;
+    let b = i0 + len - 1; while (b < P.length - 1 && !at(D, day, P[b + 1].n, r)) b++;
+    return { a, b };
+  };
+  const rows = fits.map(r => ({ r, s: spanOf(r) })).sort((x, y) => (y.s.b - x.s.b) - 0 || collator.compare(roomParts(x.r).main, roomParts(y.r).main));
+
+  const chip = (on, attr, text, sm) => `<button class="chip ${sm ? 'sm' : ''} ${on ? 'on' : ''}" ${attr}>${text}</button>`;
+  app.innerHTML = `
+    <div class="q"><label>Когда?</label>
+      <div class="chips">${days.map(d => chip(d.toDateString() === S.date.toDateString(), `data-day="${d.toISOString()}"`, d.toDateString() === t.toDateString() ? 'Сегодня' : DAYS_SHORT[d.getDay()])).join('')}</div>
+      <div class="chips" style="margin-top:8px">${canNow ? chip(S.start === 'now', 'data-start="now"', 'Сейчас') : ''}${P.map(p => chip(S.start === p.n, `data-start="${p.n}"`, 'в ' + hm(p.start))).join('')}</div>
+    </div>
+    <div class="q"><label>На сколько?</label>
+      <div class="chips">${[1, 2, 3].map(k => chip(S.len === k, `data-len="${k}"`, k + ' ч')).join('')}${chip(S.len === 'day', 'data-len="day"', 'до конца дня')}</div>
+    </div>
+    <div class="filters">
+      ${types.length > 1 ? `<div class="chips">${chip(S.type === 'all', 'data-type="all"', 'Любой', 1)}${types.map(x => chip(S.type === x, `data-type="${esc(x)}"`, esc(x), 1)).join('')}</div>` : ''}
+      ${floors.length > 1 ? `<div class="chips">${chip(S.floor === 'all', 'data-floor="all"', 'Все этажи', 1)}${floors.map(f => chip(S.floor === f, `data-floor="${f}"`, f + ' этаж', 1)).join('')}</div>` : ''}
+    </div>
+    <div class="result-head"><b>${rows.length ? 'Подходят: ' + rows.length : 'Ничего не нашлось'}</b><span class="muted">${hm(win[0].start)}–${hm(win[win.length - 1].end)}</span></div>
+    ${rows.length ? `<div class="list">${rows.map(({ r, s }) => {
+      const rp = roomParts(r);
+      const bar = P.map((p, i) => `<span class="${at(D, day, p.n, r) ? 'b' : ''} ${i >= i0 && i < i0 + len ? 'w' : ''}"></span>`).join('');
+      const end = s.b === P.length - 1 ? 'до конца дня' : 'до ' + hm(P[s.b].end);
+      return `<button class="item" data-room="${esc(r)}"><div class="name">${rp.sub ? `<i>${esc(rp.sub)}</i>` : ''}<b>${esc(rp.main)}</b></div>
+        <div class="info"><div class="span">Свободен ${s.a === 0 ? 'с утра' : 'с ' + hm(P[s.a].start)} ${end}</div>
+        <div class="bar">${bar}</div><div class="ticks"><span>${hm(P[0].start)}</span><span>${hm(P[P.length - 1].end)}</span></div></div></button>`;
+    }).join('')}</div>` : `<div class="empty">На это время свободных кабинетов нет.<br>Попробуйте меньше часов или другое время.</div>`}`;
+
+  app.querySelectorAll('[data-day]').forEach(b => b.onclick = () => { S.date = new Date(b.dataset.day); render(); });
+  app.querySelectorAll('[data-start]').forEach(b => b.onclick = () => { S.start = b.dataset.start === 'now' ? 'now' : +b.dataset.start; render(); });
+  app.querySelectorAll('[data-len]').forEach(b => b.onclick = () => { S.len = b.dataset.len === 'day' ? 'day' : +b.dataset.len; render(); });
+  app.querySelectorAll('[data-type]').forEach(b => b.onclick = () => { S.type = b.dataset.type; render(); });
+  app.querySelectorAll('[data-floor]').forEach(b => b.onclick = () => { S.floor = b.dataset.floor === 'all' ? 'all' : +b.dataset.floor; render(); });
+  app.querySelectorAll('[data-room]').forEach(b => b.onclick = () => openRoom(D, b.dataset.room, day, startN));
+}
+
+(async () => {
+  D = await loadData(); initSheet();
+  if (!D.rooms.length) { app.textContent = 'Нет расписания.'; return; }
+  const t = now(); const mins = t.getHours() * 60 + t.getMinutes();
+  // если сегодня пар уже нет — сразу открываем следующий учебный день
+  const todayHas = [...D.idx.keys()].some(k => k.startsWith(t.getDay() + '|'));
+  S.date = todayHas && periodAt(D, mins).state !== 'after' ? t : nextStudyDay(D, new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1, 12));
+  render();
+})();
+</script></body></html>

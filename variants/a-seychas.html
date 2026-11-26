@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Вариант А — Сейчас</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  .hero { background: var(--card); border-radius: 24px; padding: 20px; box-shadow: var(--shadow); margin: 8px 0 14px; }
+  .when { color: var(--muted); font-size: 15px; }
+  .big { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 2px; }
+  .big b { font-size: 64px; line-height: 1; font-weight: 800; color: var(--free); letter-spacing: -2px; font-variant-numeric: tabular-nums; }
+  .big span { font-size: 20px; font-weight: 600; }
+  .status { margin-top: 8px; font-size: 15px; }
+  .status .pill { display: inline-block; background: var(--accent-bg); color: var(--accent); border-radius: 999px; padding: 2px 10px; font-weight: 600; margin-right: 6px; }
+  .rowlabel { font-size: 13px; color: var(--muted); margin: 14px 2px 6px; }
+  .floor { margin-top: 22px; }
+  .floor h3 { font-size: 15px; margin: 0 2px 10px; color: var(--muted); font-weight: 600; }
+  .rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+  .room { border: 0; background: var(--free-soft); border-radius: 16px; padding: 12px 10px; text-align: left; transition: transform .1s; }
+  .room:active { transform: scale(.97); }
+  .room b { display: block; font-size: 22px; font-weight: 700; color: var(--text); }
+  .room small { color: var(--free); font-weight: 600; font-size: 13px; }
+  .room i { display: block; font-style: normal; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+  .room.busy { background: var(--busy-soft); } .room.busy small { color: var(--busy); }
+  details.busy-all { margin-top: 26px; } details.busy-all summary { cursor: pointer; color: var(--muted); font-weight: 600; padding: 8px 2px; list-style: none; }
+  details.busy-all summary::before { content: '▸ '; } details[open].busy-all summary::before { content: '▾ '; }
+  .over { text-align: center; padding: 10px 0 0; }
+  .over button { border: 0; background: var(--accent); color: #fff; border-radius: 12px; padding: 10px 16px; font-weight: 600; margin-top: 10px; }
+</style></head>
+<body><div class="wrap">
+  <a class="back" href="./">← все варианты</a>
+  <div id="app" class="muted">Загружаю расписание…</div>
+</div>
+<script src="common.js"></script>
+<script>
+let D, date, sel = 'now';   // sel: 'now' или номер пары
+const app = document.getElementById('app');
+
+function render() {
+  const t = now(); const isToday = date.toDateString() === t.toDateString(); const day = date.getDay();
+  const mins = t.getHours() * 60 + t.getMinutes();
+  let n, statusHtml;
+  if (sel === 'now' && isToday) {
+    const pa = periodAt(D, mins);
+    if (pa.state === 'after') { n = null; }
+    else {
+      n = pa.p.n;
+      statusHtml = pa.state === 'now'
+        ? `<span class="pill">${n}-я пара</span>идёт до ${hm(pa.p.end)} · ещё ${pa.p.end - mins} мин`
+        : `<span class="pill">${n}-я пара</span>начнётся в ${hm(pa.p.start)} · через ${pa.p.start - mins} мин`;
+    }
+  } else {
+    n = sel === 'now' ? D.periods[0].n : sel;
+    const p = D.periods.find(x => x.n === n);
+    statusHtml = `<span class="pill">${n}-я пара</span>${p.label}`;
+  }
+
+  const dayChips = [1, 2, 3, 4, 5, 6].filter(dd => [...D.idx.keys()].some(k => k.startsWith(dd + '|'))).map(dd => {
+    const d = new Date(t); d.setDate(d.getDate() + ((dd - t.getDay() + 7) % 7));
+    return `<button class="chip ${d.toDateString() === date.toDateString() ? 'on' : ''}" data-day="${d.toISOString()}">${d.toDateString() === t.toDateString() ? 'Сегодня' : DAYS_SHORT[dd]}</button>`;
+  }).join('');
+  const timeChips = `${isToday ? `<button class="chip ${sel === 'now' ? 'on' : ''}" data-sel="now">Сейчас</button>` : ''}` +
+    D.periods.map(p => `<button class="chip ${sel === p.n || (sel === 'now' && !isToday && p.n === n) ? 'on' : ''}" data-sel="${p.n}">${hm(p.start)}</button>`).join('');
+
+  if (n == null) {
+    app.innerHTML = `<div class="hero over"><div class="when">${DAYS[day]}, ${hm(mins)}</div>
+      <div class="big" style="justify-content:center"><span>Пары на сегодня закончились 🎉</span></div>
+      <div class="muted">Все ${D.rooms.length} кабинетов свободны</div>
+      <button id="tomorrow">Показать следующий учебный день</button></div>
+      <div class="rowlabel">День</div><div class="chips">${dayChips}</div>`;
+    document.getElementById('tomorrow').onclick = () => { const d = new Date(t); d.setDate(d.getDate() + 1); date = nextStudyDay(D, d); sel = D.periods[0].n; render(); };
+    bind(); return;
+  }
+
+  const free = D.rooms.filter(r => !at(D, day, n, r)), busy = D.rooms.filter(r => at(D, day, n, r));
+  const floors = new Map(); for (const r of free) { const f = floorOf(r) ?? 0; if (!floors.has(f)) floors.set(f, []); floors.get(f).push(r); }
+  const roomBtn = (r, isBusy) => {
+    const rp = roomParts(r);
+    let note;
+    if (isBusy) { const u = busyUntil(D, day, r, n); note = `занят до ${hm(u.end)}`; }
+    else { const u = freeUntil(D, day, r, n); note = u ? `до ${hm(u.start)}` : 'весь день'; }
+    return `<button class="room ${isBusy ? 'busy' : ''}" data-room="${esc(r)}">${rp.sub ? `<i>${esc(rp.sub)}</i>` : ''}<b>${esc(rp.main)}</b><small>${note}</small></button>`;
+  };
+
+  app.innerHTML = `
+    <div class="hero">
+      <div class="when">${isToday ? 'Сегодня' : DAYS[day]}${isToday && sel === 'now' ? ', ' + hm(mins) : ', ' + date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}</div>
+      <div class="big"><b>${free.length}</b><span>${plural(free.length, 'кабинет свободен', 'кабинета свободно', 'кабинетов свободно')}</span></div>
+      <div class="status">${statusHtml}</div>
+    </div>
+    <div class="chips">${timeChips}</div>
+    <div class="rowlabel">День</div><div class="chips">${dayChips}</div>
+    ${[...floors.keys()].sort((a, b) => a - b).map(f => `<div class="floor"><h3>${f ? f + ' этаж' : 'Другие'}</h3><div class="rooms">${floors.get(f).map(r => roomBtn(r, false)).join('')}</div></div>`).join('')}
+    <details class="busy-all"><summary>Заняты сейчас — ${busy.length}</summary><div class="rooms">${busy.map(r => roomBtn(r, true)).join('')}</div></details>`;
+  bind();
+  function bindRooms() { app.querySelectorAll('[data-room]').forEach(b => b.onclick = () => openRoom(D, b.dataset.room, day, n)); }
+  bindRooms();
+}
+function bind() {
+  app.querySelectorAll('[data-sel]').forEach(b => b.onclick = () => { sel = b.dataset.sel === 'now' ? 'now' : +b.dataset.sel; render(); });
+  app.querySelectorAll('[data-day]').forEach(b => b.onclick = () => { date = new Date(b.dataset.day); const isT = date.toDateString() === now().toDateString(); sel = isT ? 'now' : (typeof sel === 'number' ? sel : D.periods[0].n); render(); });
+}
+function plural(n, one, few, many) { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 10 || b >= 20) ? few : many; }
+
+(async () => {
+  D = await loadData(); initSheet(); date = now();
+  if (!D.rooms.length) { app.textContent = 'Нет расписания.'; return; }
+  render(); setInterval(() => { if (!document.querySelector('.sheet.open')) render(); }, 60000);
+})();
+</script></body></html>

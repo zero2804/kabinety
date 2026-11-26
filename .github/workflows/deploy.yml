@@ -37,7 +37,7 @@ jobs:
       - name: Собрать сайт
         run: |
           mkdir -p _site
-          cp -r index.html import.js sw.js manifest.webmanifest icon.svg data _site/
+          cp -r index.html import.js sw.js manifest.webmanifest icon.svg data variants _site/
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

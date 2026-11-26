@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Варианты интерфейса</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  h1 { font-size: 26px; margin: 6px 0 4px; }
+  .cards { display: grid; gap: 12px; margin-top: 18px; }
+  a.card { display: block; background: var(--card); border-radius: 20px; padding: 18px; box-shadow: var(--shadow); text-decoration: none; color: inherit; }
+  a.card b { font-size: 19px; display: block; margin-bottom: 4px; }
+  a.card .tag { display: inline-block; font-size: 12px; font-weight: 700; color: var(--accent); background: var(--accent-bg); border-radius: 999px; padding: 2px 10px; margin-bottom: 8px; }
+  a.card p { margin: 0; color: var(--muted); }
+</style></head>
+<body><div class="wrap">
+  <h1>Варианты интерфейса</h1>
+  <p class="muted">Все три работают на настоящем расписании с EduPage. Нажмите на любой кабинет — откроется его расписание на день.</p>
+  <div class="cards">
+    <a class="card" href="a-seychas.html"><span class="tag">А</span><b>«Сейчас»</b><p>Открыл — и сразу видно, сколько кабинетов свободно и какие. Кабинеты крупными кнопками по этажам, у каждого — до скольки он свободен.</p></a>
+    <a class="card" href="b-nayti.html"><span class="tag">Б</span><b>«Найти кабинет»</b><p>Отвечаешь на два вопроса — «когда?» и «на сколько?» — и получаешь список кабинетов, свободных на всё это время. Можно отфильтровать по этажу и типу.</p></a>
+    <a class="card" href="c-shakhmatka.html"><span class="tag">В</span><b>«Шахматка»</b><p>Весь день на одном экране: у каждого кабинета полоска с 9:00 до 18:00, красным — когда занят. Линия «сейчас» показывает текущий момент.</p></a>
+  </div>
+</div></body></html>
