@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Свободные кабинеты</title>
+<meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+  :root {
+    --bg: #f4f6fa; --card: #ffffff; --text: #0f172a; --muted: #64748b; --line: #e2e8f0;
+    --free: #16a34a; --free-bg: #dcfce7; --busy: #dc2626; --busy-bg: #fee2e2;
+    --accent: #2563eb; --accent-bg: #dbeafe; --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b1120; --card: #131c2e; --text: #e5e9f0; --muted: #8b98ad; --line: #243047;
+      --free: #4ade80; --free-bg: #12301f; --busy: #f87171; --busy-bg: #3a1717;
+      --accent: #60a5fa; --accent-bg: #172a4a;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  button, input, select { font: inherit; color: inherit; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg);
+    padding: calc(10px + env(safe-area-inset-top)) 16px 10px; border-bottom: 1px solid var(--line); }
+  .top { display: flex; align-items: center; gap: 8px; max-width: 1100px; margin: 0 auto; }
+  .top h1 { font-size: 18px; margin: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .btn { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 8px 12px; cursor: pointer; white-space: nowrap; }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  main { max-width: 1100px; margin: 0 auto; padding: 14px 16px 40px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .controls input[type=date], .controls input[type=search], select {
+    border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 8px 10px; }
+  .controls input[type=search] { flex: 1; min-width: 140px; }
+  .pairs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 8px; scrollbar-width: none; }
+  .pair { flex: none; border: 1px solid var(--line); background: var(--card); border-radius: 10px;
+    padding: 6px 10px; cursor: pointer; text-align: center; min-width: 74px; }
+  .pair b { display: block; font-size: 14px; }
+  .pair small { color: var(--muted); font-size: 11px; }
+  .pair.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .pair.active small { color: #dbeafe; }
+  .pair.now:not(.active) { border-color: var(--accent); }
+  .summary { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 4px 0 12px; color: var(--muted); }
+  .chip { border-radius: 999px; padding: 3px 10px; font-weight: 600; font-size: 13px; }
+  .chip.free { background: var(--free-bg); color: var(--free); }
+  .chip.busy { background: var(--busy-bg); color: var(--busy); }
+  .tabs { display: inline-flex; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 3px; margin-left: auto; }
+  .tabs button { border: 0; background: none; padding: 5px 12px; border-radius: 8px; cursor: pointer; }
+  .tabs button.on { background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .room { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--free);
+    border-radius: var(--radius); padding: 10px 12px; cursor: pointer; min-height: 78px; }
+  .room.busy { border-left-color: var(--busy); }
+  .room .num { font-size: 20px; font-weight: 700; display: flex; flex-wrap: wrap; column-gap: 8px; justify-content: space-between; align-items: baseline; word-break: break-word; }
+  .room .st { font-size: 12px; font-weight: 600; }
+  .room .rsub { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+  .room .st.free { color: var(--free); } .room .st.busy { color: var(--busy); }
+  .room .info { color: var(--muted); font-size: 12.5px; margin-top: 4px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .section-title { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 16px 0 8px; }
+  .table-wrap { overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); max-height: 70vh; }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: center; white-space: nowrap; }
+  th { position: sticky; top: 0; background: var(--card); z-index: 2; }
+  td:first-child, th:first-child { position: sticky; left: 0; background: var(--card); font-weight: 700; z-index: 1; text-align: left; }
+  th:first-child { z-index: 3; }
+  td.c { cursor: pointer; }
+  td.c.busy { background: var(--busy-bg); color: var(--busy); max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+  td.c.free { color: var(--free); }
+  td.c.sel { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .empty { background: var(--card); border: 1px dashed var(--line); border-radius: var(--radius); padding: 28px 20px; text-align: center; }
+  .empty h2 { margin: 0 0 8px; font-size: 20px; }
+  .empty p { color: var(--muted); margin: 6px auto 16px; max-width: 560px; }
+  .empty .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  dialog { border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--text);
+    padding: 0; width: min(560px, 94vw); max-height: 88vh; }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  .dlg-h { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--card); }
+  .dlg-h h3 { margin: 0; font-size: 17px; }
+  .dlg-b { padding: 14px 16px; overflow: auto; }
+  .x { border: 0; background: none; font-size: 22px; cursor: pointer; color: var(--muted); }
+  .slot { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .slot:last-child { border-bottom: 0; }
+  .slot .t { width: 82px; flex: none; color: var(--muted); font-size: 12.5px; }
+  .slot .t b { color: var(--text); font-size: 14px; display: block; }
+  .slot .d.free { color: var(--free); font-weight: 600; }
+  .slot .d .sub { color: var(--muted); font-size: 13px; }
+  .slot.cur { background: var(--accent-bg); margin: 0 -16px; padding: 8px 16px; }
+  label.f { display: block; margin: 0 0 12px; }
+  label.f span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  label.f textarea, label.f input, label.f select { width: 100%; border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 8px 10px; color: var(--text); font: inherit; }
+  textarea { min-height: 170px; font-family: ui-monospace, Consolas, monospace !important; font-size: 13px !important; }
+  .hint { font-size: 12.5px; color: var(--muted); }
+  .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--text); color: var(--bg);
+    padding: 10px 16px; border-radius: 10px; z-index: 50; max-width: 92vw; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  #busy { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.55); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 16px; color: #fff; text-align: center; padding: 20px; }
+  #busy.show { display: flex; }
+  .spin { width: 44px; height: 44px; border-radius: 50%; border: 4px solid rgba(255,255,255,.25); border-top-color: #fff; animation: sp 0.9s linear infinite; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  body.drag main { outline: 3px dashed var(--accent); outline-offset: -8px; border-radius: 16px; }
+  .pre { white-space: pre-wrap; font-size: 12px; background: var(--bg); padding: 8px; border-radius: 8px; max-height: 200px; overflow: auto; }
+  details summary { cursor: pointer; margin-top: 4px; }
+  .meta { font-size: 12px; color: var(--muted); margin-top: 18px; text-align: center; }
+  @media (max-width: 560px) {
+    .grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+    .room { padding: 8px 10px; min-height: 70px; }
+    .room .num { font-size: 18px; flex-direction: column; }
+    .tabs { margin-left: 0; }
+    .btn { padding: 7px 10px; }
+    .wide { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>🏫 Свободные кабинеты</h1>
+    <button class="btn primary" id="btnLoad">📂 Загрузить<span class="wide"> расписание</span></button>
+    <button class="btn" id="btnSettings" title="Настройки">⚙️</button>
+  </div>
+</header>
+
+<main id="app"></main>
+<input type="file" id="file" multiple hidden>
+<div id="busy"><div class="spin"></div><div id="busyText"></div></div>
+
+<dialog id="dlg">
+  <div class="dlg-h"><h3 id="dlgTitle"></h3><button class="x" onclick="dlg.close()">×</button></div>
+  <div class="dlg-b" id="dlgBody"></div>
+</dialog>
+<div class="toast" id="toast"></div>
+
+<script src="import.js"></script>
+<script>
+/* ===================== Хранилище ===================== */
+const DEFAULT_PAIRS = '08:30-10:00\n10:10-11:40\n12:20-13:50\n14:00-15:30\n15:40-17:10\n17:20-18:50\n19:00-20:30';
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem('kab.' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { localStorage.setItem('kab.' + k, JSON.stringify(v)); }
+};
+let lessons = LS.get('lessons', []);          // [{day,pair,room,group,subject,teacher,week}]
+let extraRooms = LS.get('extraRooms', []);    // кабинеты, которых нет в расписании (всегда свободны)
+let meta = LS.get('meta', null);              // {file, date, count}
+let settings = Object.assign({ pairs: DEFAULT_PAIRS, parity: 'auto', semStart: '', hideRooms: '', auto: true }, LS.get('settings', {}));
+
+/* Автоматическое расписание с EduPage (файл data/edupage.json обновляется на сервере каждые 3 часа) */
+async function loadAuto(force) {
+  if (!settings.auto) return false;
+  try {
+    const res = await fetch('data/edupage.json', { cache: 'no-store' });
+    if (!res.ok) return false;
+    const d = await res.json();
+    if (!Array.isArray(d.lessons) || !d.lessons.length) return false;
+    if (!force && meta?.auto && meta.updated === d.updated) return true;   // ничего не поменялось
+    lessons = d.lessons;
+    if (Array.isArray(d.periods) && d.periods.length) settings.pairs = d.periods.sort((a, b) => a.n - b.n).map(p => p.label).join('\n');
+    extraRooms = [...new Set([...extraRooms, ...(d.rooms || [])])];
+    meta = { auto: true, file: 'EduPage', source: d.source, updated: d.updated, date: new Date(d.updated).toLocaleString('ru-RU'), count: d.lessons.length };
+    LS.set('lessons', lessons); LS.set('meta', meta); LS.set('settings', settings); LS.set('extraRooms', extraRooms);
+    if (typeof render === 'function' && !document.querySelector('dialog[open]')) { state.pair = null; render(); }
+    return true;
+  } catch { return false; }   // нет интернета — работаем с сохранённым
+}
+// «Seminar D415» -> крупно «D415», мелко «Seminar»
+function roomParts(r) {
+  const m = String(r).match(/^(.*?)[\s,]+([A-Za-zА-Яа-яЁё]{0,3}[-.]?\d+[\w./-]*)$/);
+  return m && m[1] ? { main: m[2], sub: m[1] } : { main: r, sub: '' };
+}
+
+const state = { date: todayStr(), pair: null, q: '', view: 'cards', onlyFree: false };
+
+/* ===================== Утилиты ===================== */
+const DAY_NAMES = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function todayStr(d = new Date()) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function parseDate(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
+function toMin(t) { const m = String(t).match(/(\d{1,2})[:.](\d{2})/); return m ? +m[1] * 60 + +m[2] : null; }
+function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), ms); }
+const collator = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' });
+
+function pairTimes() {
+  return settings.pairs.split('\n').map(s => s.trim()).filter(Boolean).map((line, i) => {
+    const m = line.match(/(\d{1,2}[:.]\d{2})\s*[-–—]\s*(\d{1,2}[:.]\d{2})/);
+    return { n: i + 1, label: m ? m[1].replace('.', ':') + '–' + m[2].replace('.', ':') : line, start: m ? toMin(m[1]) : null, end: m ? toMin(m[2]) : null };
+  });
+}
+function maxPair() { return Math.max(pairTimes().length, ...lessons.map(l => l.pair), 1); }
+function allPairs() {
+  const pt = pairTimes(); const res = [];
+  for (let n = 1; n <= maxPair(); n++) res.push(pt[n - 1] || { n, label: '', start: null, end: null });
+  return res;
+}
+// Какая пара идёт сейчас (или следующая, если перемена)
+function currentPair() {
+  const now = new Date(); const m = now.getHours() * 60 + now.getMinutes();
+  const pt = pairTimes().filter(p => p.start != null);
+  for (const p of pt) if (m >= p.start && m <= p.end) return { n: p.n, now: true };
+  for (const p of pt) if (m < p.start) return { n: p.n, now: false };
+  return { n: pt.length ? pt[pt.length - 1].n : 1, now: false };
+}
+// Чётность недели: 'odd' (числитель / 1-я) или 'even' (знаменатель / 2-я)
+function weekParity(dateStr) {
+  if (settings.parity === 'odd' || settings.parity === 'even') return settings.parity;
+  if (settings.parity === 'off') return null;
+  if (!settings.semStart) return null;
+  const monday = d => { const x = new Date(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); x.setHours(0, 0, 0, 0); return x; };
+  const weeks = Math.round((monday(parseDate(dateStr)) - monday(parseDate(settings.semStart))) / (7 * 864e5));
+  return ((weeks % 2) + 2) % 2 === 0 ? 'odd' : 'even';
+}
+const WEEK_LABEL = { odd: 'числитель (нечётная)', even: 'знаменатель (чётная)' };
+
+function hiddenSet() { return new Set(settings.hideRooms.split(/[,;\n]/).map(s => s.trim().toLowerCase()).filter(Boolean)); }
+function rooms() {
+  const hid = hiddenSet();
+  const set = new Set([...lessons.map(l => l.room), ...extraRooms]);
+  return [...set].filter(r => r && !hid.has(r.toLowerCase()))
+    .sort((a, b) => collator.compare(roomParts(a).main, roomParts(b).main) || collator.compare(a, b));
+}
+function lessonsFor(dateStr, pair) {
+  const day = parseDate(dateStr).getDay(); const par = weekParity(dateStr);
+  return lessons.filter(l => l.day === day && (pair == null || l.pair === pair) && (!l.week || !par || l.week === par));
+}
+
+/* ===================== Загрузка файлов (любых форматов) ===================== */
+const DAY_SHORT = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+let pending = null;   // распознанное, ждёт подтверждения
+
+function setBusy(text) {
+  const b = $('#busy');
+  if (text) { $('#busyText').textContent = text; b.classList.add('show'); } else b.classList.remove('show');
+}
+async function importFiles(files) {
+  files = [...files].filter(f => f && f.size !== 0);
+  if (!files.length) return;
+  setBusy('Открываю файл…');
+  let report;
+  try { report = await importAny(files, setBusy); }
+  finally { setBusy(null); }
+  pending = report;
+  showPreview(report);
+}
+function showPreview(rep) {
+  const ok = rep.lessons.length;
+  $('#dlgTitle').textContent = ok ? `Найдено занятий: ${ok}` : 'Расписание не найдено';
+  const filesHtml = rep.files.map(f => `<div class="slot"><div class="t"><b>${f.error ? '⚠️' : f.count ? '✅' : '❔'}</b></div>
+    <div class="d"><b>${esc(f.name)}</b><div class="sub">${f.error ? 'Ошибка: ' + esc(f.error) : f.count ? `${f.count} занятий · ${esc(f.method)}` : 'Текст прочитан, но занятий с кабинетами не нашёл'}</div>
+    ${!f.count && f.sample?.length ? `<details><summary class="sub">Что удалось прочитать</summary><pre class="pre">${esc(f.sample.join('\n'))}</pre></details>` : ''}</div></div>`).join('');
+  const roomsCount = new Set(rep.lessons.map(l => l.room)).size;
+  const sample = rep.lessons.slice().sort((a, b) => ((a.day + 6) % 7) - ((b.day + 6) % 7) || a.pair - b.pair || collator.compare(a.room, b.room)).slice(0, 60);
+  $('#dlgBody').innerHTML = filesHtml + (ok ? `
+    ${rep.times ? `<p class="hint">🕒 Время пар взято из файла: ${rep.times.map((t, i) => `<b>${i + 1}</b> ${esc(t)}`).join(' · ')}</p>` : ''}
+    <p class="hint">Кабинетов: ${roomsCount}. Проверьте пример ниже — если всё верно, сохраните.${rep.files.some(f => /картин|скан|png|jpe?g|heic|tiff?|webp|bmp/i.test(f.name + f.method)) ? ' Текст с картинок распознаётся автоматически и может содержать ошибки.' : ''}</p>
+    <div class="table-wrap" style="max-height:40vh"><table><thead><tr><th>День</th><th>Пара</th><th>Каб.</th><th>Группа</th><th>Предмет</th></tr></thead><tbody>
+      ${sample.map(l => `<tr><td>${DAY_SHORT[l.day]}</td><td>${l.pair}${l.week ? (l.week === 'odd' ? ' ч' : ' з') : ''}</td><td><b>${esc(l.room)}</b></td><td>${esc(l.group)}</td><td style="text-align:left">${esc(l.subject)}</td></tr>`).join('')}
+    </tbody></table></div>
+    ${ok > 60 ? `<p class="hint">…и ещё ${ok - 60}</p>` : ''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button class="btn primary" id="pReplace">${lessons.length ? 'Заменить расписание' : 'Сохранить'}</button>
+      ${lessons.length ? '<button class="btn" id="pAdd">Добавить к текущему</button>' : ''}
+      <button class="btn" onclick="dlg.close()">Отмена</button>
+    </div>` : `
+    <p class="hint">Программа ищет в файле день недели, номер пары (или время) и кабинет. Подсказки:<br>
+      • на фото снимайте расписание ровно и чётко, без бликов;<br>
+      • кабинет должен быть подписан — «ауд. 305», «каб. 12» или числом 305;<br>
+      • можно скачать шаблон и заполнить его.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="downloadTemplate()">⬇️ Шаблон</button><button class="btn" onclick="dlg.close()">Закрыть</button></div>`);
+  if (ok) {
+    $('#pReplace').onclick = () => saveImported(false);
+    if ($('#pAdd')) $('#pAdd').onclick = () => saveImported(true);
+  }
+  if (!dlg.open) dlg.showModal();
+}
+function saveImported(append) {
+  const rep = pending; if (!rep) return;
+  lessons = append ? lessons.concat(rep.lessons) : rep.lessons;
+  if (settings.auto) { settings.auto = false; LS.set('settings', settings); }   // своё расписание — автообновление выключаем
+  if (rep.times) { settings.pairs = rep.times.join('\n'); LS.set('settings', settings); }
+  const names = rep.files.filter(f => f.count).map(f => f.name).join(', ');
+  meta = { file: append && meta ? meta.file + ', ' + names : names, date: new Date().toLocaleString('ru-RU'), count: lessons.length };
+  LS.set('lessons', lessons); LS.set('meta', meta);
+  pending = null; dlg.close(); state.pair = null; render();
+  toast(`Сохранено: ${lessons.length} занятий, ${rooms().length} кабинетов`);
+}
+
+/* ===================== Отрисовка ===================== */
+function render() {
+  const app = $('#app');
+  if (!lessons.length && !extraRooms.length) {
+    app.innerHTML = `
+      <div class="empty">
+        <h2>Расписание ещё не загружено</h2>
+        <p>Подойдёт файл в любом формате: <b>Excel, Word, PDF, фото и скриншоты (PNG, JPG, HEIC), SVG</b>, PowerPoint, OpenOffice, CSV, TXT, HTML, JSON, архив ZIP…
+          Можно выбрать сразу несколько файлов, перетащить их в окно или вставить скриншот через Ctrl+V.</p>
+        <p class="hint">Программа сама найдёт день недели, номер пары (или время) и кабинет — и в таблице со столбцами, и в обычной «сетке» расписания по группам.</p>
+        <div class="row">
+          <button class="btn primary" onclick="$('#file').click()">📂 Загрузить файл</button>
+          <button class="btn" onclick="downloadTemplate()">⬇️ Скачать шаблон</button>
+          <button class="btn" onclick="loadDemo()">👀 Посмотреть на примере</button>
+        </div>
+      </div>`;
+    return;
+  }
+  const pairs = allPairs(); const cp = currentPair(); const isToday = state.date === todayStr();
+  if (state.pair == null) state.pair = cp.n;
+  const day = parseDate(state.date).getDay(); const par = weekParity(state.date);
+  const busy = new Map(); for (const l of lessonsFor(state.date, state.pair)) { if (!busy.has(l.room)) busy.set(l.room, []); busy.get(l.room).push(l); }
+  const q = state.q.toLowerCase();
+  const list = rooms().filter(r => !q || r.toLowerCase().includes(q));
+  const freeList = list.filter(r => !busy.has(r)); const busyList = list.filter(r => busy.has(r));
+
+  let html = `
+    <div class="controls">
+      <input type="date" id="date" value="${state.date}">
+      <button class="btn" id="btnNow">🕒 Сейчас</button>
+      <input type="search" id="q" placeholder="Поиск кабинета…" value="${esc(state.q)}">
+    </div>
+    <div class="pairs">${pairs.map(p => `
+      <button class="pair ${p.n === state.pair ? 'active' : ''} ${isToday && cp.now && cp.n === p.n ? 'now' : ''}" data-pair="${p.n}">
+        <b>${p.n} пара</b><small>${esc(p.label) || '&nbsp;'}</small></button>`).join('')}
+    </div>
+    <div class="summary">
+      <span>${DAY_NAMES[day]}${par ? ' · ' + WEEK_LABEL[par] : ''}${isToday && cp.now && cp.n === state.pair ? ' · идёт сейчас' : ''}</span>
+      <span class="chip free">Свободно: ${freeList.length}</span>
+      <span class="chip busy">Занято: ${busyList.length}</span>
+      <div class="tabs">
+        <button data-view="cards" class="${state.view === 'cards' ? 'on' : ''}">Кабинеты</button>
+        <button data-view="table" class="${state.view === 'table' ? 'on' : ''}">Весь день</button>
+      </div>
+    </div>`;
+
+  if (day === 0 && !lessonsFor(state.date).length) html += `<p class="hint">Воскресенье — занятий нет, все кабинеты свободны.</p>`;
+
+  if (state.view === 'cards') {
+    const card = r => {
+      const ls = busy.get(r); const rp = roomParts(r);
+      const title = `${rp.sub ? `<small class="rsub">${esc(rp.sub)}</small>` : ''}`;
+      if (!ls) return `<div class="room" data-room="${esc(r)}">${title}<div class="num">${esc(rp.main)}<span class="st free">свободен</span></div><div class="info">${esc(nextBusyText(r))}</div></div>`;
+      const l = ls[0];
+      return `<div class="room busy" data-room="${esc(r)}">${title}<div class="num">${esc(rp.main)}<span class="st busy">занят</span></div>
+        <div class="info">${esc([l.group, l.subject].filter(Boolean).join(' · ') || 'занято')}${ls.length > 1 ? ' (+' + (ls.length - 1) + ')' : ''}</div></div>`;
+    };
+    html += `<div class="section-title">Свободны (${freeList.length})</div><div class="grid">${freeList.map(card).join('') || '<span class="hint">Нет свободных кабинетов</span>'}</div>`;
+    html += `<div class="section-title">Идёт пара (${busyList.length})</div><div class="grid">${busyList.map(card).join('') || '<span class="hint">Все свободны</span>'}</div>`;
+  } else {
+    const dayLs = lessonsFor(state.date);
+    const idx = new Map(); for (const l of dayLs) { const k = l.room + '|' + l.pair; if (!idx.has(k)) idx.set(k, l); }
+    html += `<div class="table-wrap"><table><thead><tr><th>Каб.</th>${pairs.map(p => `<th>${p.n}<br><small class="hint">${esc(p.label)}</small></th>`).join('')}<th>Своб.</th></tr></thead><tbody>
+      ${list.map(r => {
+        let free = 0;
+        const cells = pairs.map(p => { const l = idx.get(r + '|' + p.n); if (!l) free++;
+          return `<td class="c ${l ? 'busy' : 'free'} ${p.n === state.pair ? 'sel' : ''}" data-room="${esc(r)}" title="${esc(l ? [l.group, l.subject, l.teacher].filter(Boolean).join(' · ') : 'свободно')}">${l ? esc(l.group || '●') : '—'}</td>`; }).join('');
+        return `<tr><td data-room="${esc(r)}" class="c">${esc(r)}</td>${cells}<td>${free}</td></tr>`; }).join('')}
+      </tbody></table></div>`;
+  }
+  if (meta?.auto) html += `<div class="meta">Расписание автоматически берётся с <a href="${esc(meta.source)}" target="_blank" rel="noopener">EduPage</a> · обновлено ${esc(meta.date)}</div>`;
+  else if (meta) html += `<div class="meta">Расписание: ${esc(meta.file)} · загружено ${esc(meta.date)} · ${meta.count} занятий</div>`;
+  app.innerHTML = html;
+
+  $('#date').onchange = e => { state.date = e.target.value || todayStr(); render(); };
+  $('#btnNow').onclick = () => { state.date = todayStr(); state.pair = currentPair().n; render(); };
+  $('#q').oninput = e => { state.q = e.target.value; const pos = e.target.selectionStart; render(); const el = $('#q'); el.focus(); el.setSelectionRange(pos, pos); };
+  app.querySelectorAll('[data-pair]').forEach(b => b.onclick = () => { state.pair = +b.dataset.pair; render(); });
+  app.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { state.view = b.dataset.view; render(); });
+  app.querySelectorAll('[data-room]').forEach(b => b.onclick = () => showRoom(b.dataset.room));
+  const act = app.querySelector('.pair.active'); if (act) act.scrollIntoView({ inline: 'center', block: 'nearest' });
+}
+
+function nextBusyText(room) {
+  const ls = lessonsFor(state.date).filter(l => l.room === room && l.pair > state.pair).sort((a, b) => a.pair - b.pair);
+  return ls.length ? `до ${ls[0].pair}-й пары` : 'до конца дня';
+}
+
+function showRoom(room) {
+  const ls = lessonsFor(state.date).filter(l => l.room === room);
+  const cp = currentPair(); const isToday = state.date === todayStr();
+  $('#dlgTitle').textContent = `Кабинет ${room} — ${DAY_NAMES[parseDate(state.date).getDay()]}, ${parseDate(state.date).toLocaleDateString('ru-RU')}`;
+  $('#dlgBody').innerHTML = allPairs().map(p => {
+    const here = ls.filter(l => l.pair === p.n);
+    return `<div class="slot ${p.n === state.pair ? 'cur' : ''}"><div class="t"><b>${p.n} пара</b>${esc(p.label)}${isToday && cp.now && cp.n === p.n ? '<br>▶ сейчас' : ''}</div>
+      <div class="d ${here.length ? '' : 'free'}">${here.length ? here.map(l => `<div><b>${esc(l.subject || 'Занятие')}</b>${l.week ? ' <span class="sub">(' + (l.week === 'odd' ? 'числ.' : 'знам.') + ')</span>' : ''}
+        <div class="sub">${esc([l.group, l.teacher].filter(Boolean).join(' · '))}</div></div>`).join('') : 'Свободно'}</div></div>`;
+  }).join('');
+  dlg.showModal();
+}
+
+function showSettings() {
+  $('#dlgTitle').textContent = 'Настройки';
+  $('#dlgBody').innerHTML = `
+    <label class="f" style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" id="sAuto" style="width:auto;margin-top:3px" ${settings.auto ? 'checked' : ''}>
+      <span style="margin:0;color:var(--text)">Брать расписание с EduPage автоматически<br><small class="hint">Обновляется само каждые 3 часа. Если загрузить свой файл, эта галочка снимется.</small></span></label>
+    <label class="f"><span>Время пар (по строке на пару)</span><textarea id="sPairs">${esc(settings.pairs)}</textarea></label>
+    <label class="f"><span>Чётность недели (числитель / знаменатель)</span>
+      <select id="sParity">
+        <option value="auto">Авто — по дате начала семестра</option>
+        <option value="odd">Сейчас всегда числитель</option>
+        <option value="even">Сейчас всегда знаменатель</option>
+        <option value="off">Не учитывать</option>
+      </select></label>
+    <label class="f"><span>Первый день семестра (эта неделя = числитель)</span><input type="date" id="sSem" value="${esc(settings.semStart)}"></label>
+    <label class="f"><span>Доп. кабинеты, которых нет в расписании (через запятую) — будут всегда свободны</span><input id="sExtra" value="${esc(extraRooms.join(', '))}"></label>
+    <label class="f"><span>Скрыть кабинеты (через запятую), напр. «спортзал, дист»</span><input id="sHide" value="${esc(settings.hideRooms)}"></label>
+    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn primary" id="sSave">Сохранить</button>
+      <button class="btn" onclick="downloadTemplate()">⬇️ Шаблон</button>
+      <button class="btn" id="sClear">🗑 Удалить расписание</button>
+    </div>
+    <p class="hint">Расписание с EduPage приходит на все устройства само. Свой загруженный файл хранится только на этом устройстве.</p>`;
+  $('#sParity').value = settings.parity;
+  $('#sSave').onclick = () => {
+    settings.pairs = $('#sPairs').value.trim() || DEFAULT_PAIRS;
+    settings.parity = $('#sParity').value; settings.semStart = $('#sSem').value; settings.hideRooms = $('#sHide').value;
+    extraRooms = $('#sExtra').value.split(/[,;]/).map(s => s.trim()).filter(Boolean);
+    const wasAuto = settings.auto; settings.auto = $('#sAuto').checked;
+    LS.set('settings', settings); LS.set('extraRooms', extraRooms);
+    dlg.close(); state.pair = null; render(); toast('Сохранено');
+    if (settings.auto && !wasAuto) loadAuto(true).then(ok => toast(ok ? 'Расписание загружено с EduPage' : 'Не удалось загрузить с EduPage — нет интернета?'));
+  };
+  $('#sClear').onclick = () => {
+    if (!confirm('Удалить загруженное расписание с этого устройства?')) return;
+    lessons = []; meta = null; LS.set('lessons', lessons); LS.set('meta', null); dlg.close(); render();
+  };
+  dlg.showModal();
+}
+
+/* ===================== Шаблон и демо ===================== */
+function downloadTemplate() {
+  const rows = [['День', 'Пара', 'Кабинет', 'Группа', 'Предмет', 'Преподаватель', 'Неделя'],
+    ['Понедельник', '1', '101', 'ИС-21', 'Математика', 'Иванов И.И.', ''],
+    ['Понедельник', '2', '101', 'ИС-22', 'Физика', 'Петрова А.С.', 'числитель'],
+    ['Понедельник', '2', '101', 'ИС-23', 'Химия', 'Сидоров П.П.', 'знаменатель'],
+    ['Вторник', '1', '205', 'ИС-21', 'Программирование', 'Смирнов К.В.', '']];
+  const csv = '﻿' + rows.map(r => r.map(c => /[;"\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c).join(';')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'шаблон_расписания.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function loadDemo() {
+  const R = ['101', '102', '103', '104', '201', '202', '203', '204', '205', '301', '302', '303', 'Спортзал', 'Акт. зал'];
+  const G = ['ИС-21', 'ИС-22', 'ЭК-11', 'ЭК-12', 'ЮР-31', 'МН-41'];
+  const S = ['Математика', 'Физика', 'История', 'Английский', 'Программирование', 'Экономика', 'Право', 'Физкультура'];
+  const T = ['Иванов И.И.', 'Петрова А.С.', 'Сидоров П.П.', 'Смирнова Е.В.', 'Кузнецов Д.А.'];
+  let seed = 7; const rnd = n => (seed = (seed * 9301 + 49297) % 233280) % n;
+  const out = [];
+  for (let day = 1; day <= 6; day++) for (let pair = 1; pair <= 6; pair++) for (const room of R) {
+    if (rnd(100) < 45 - pair * 4) out.push({ day, pair, room, group: G[rnd(G.length)], subject: room === 'Спортзал' ? 'Физкультура' : S[rnd(7)], teacher: T[rnd(T.length)], week: rnd(8) === 0 ? (rnd(2) ? 'odd' : 'even') : '' });
+  }
+  lessons = out; meta = { file: 'Демо-расписание', date: new Date().toLocaleString('ru-RU'), count: out.length };
+  LS.set('lessons', lessons); LS.set('meta', meta); render(); toast('Это пример. Загрузите своё расписание кнопкой вверху.');
+}
+
+/* ===================== Старт ===================== */
+const dlg = $('#dlg');
+$('#btnLoad').onclick = () => $('#file').click();
+$('#btnSettings').onclick = showSettings;
+$('#file').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; importFiles(fs); };
+// Перетаскивание файлов на окно (ПК)
+addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drag'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drag'); });
+addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drag'); importFiles(e.dataTransfer.files); });
+// Вставка из буфера: Ctrl+V скриншота, файла или текста
+addEventListener('paste', e => {
+  if (e.target.closest && e.target.closest('input,textarea')) return;
+  const files = [...(e.clipboardData?.files || [])];
+  if (files.length) { e.preventDefault(); importFiles(files.map((f, i) => f.name && f.name !== 'image.png' ? f : new File([f], `вставка-${i + 1}.${(f.type.split('/')[1] || 'png').replace('+xml', '')}`, { type: f.type }))); return; }
+  const html = e.clipboardData?.getData('text/html'); const text = e.clipboardData?.getData('text/plain');
+  if (html && /<table/i.test(html)) importFiles([new File([html], 'вставка.html', { type: 'text/html' })]);
+  else if (text && text.trim()) importFiles([new File([text], 'вставка.txt', { type: 'text/plain' })]);
+});
+// Файлы, присланные через «Поделиться» (Android) или «Открыть с помощью» (ПК)
+async function takeShared() {
+  if (!new URLSearchParams(location.search).has('shared')) return;
+  history.replaceState(null, '', location.pathname);
+  const c = await caches.open('kabinety-share'); const keys = await c.keys(); const files = [];
+  for (const k of keys) { const r = await c.match(k); files.push(new File([await r.blob()], decodeURIComponent(r.headers.get('x-name') || 'файл'), { type: r.headers.get('content-type') || '' })); await c.delete(k); }
+  importFiles(files);
+}
+if ('launchQueue' in window) launchQueue.setConsumer(async p => { if (p.files?.length) importFiles(await Promise.all(p.files.map(h => h.getFile()))); });
+if ('caches' in window) takeShared();
+// Автообновление «сейчас» раз в минуту
+let lastAuto = currentPair().n;
+setInterval(() => { const n = currentPair().n; if (n !== lastAuto && state.date === todayStr()) { if (state.pair === lastAuto) state.pair = n; lastAuto = n; if (!dlg.open) render(); } }, 60000);
+render();
+loadAuto();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadAuto(); });
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>

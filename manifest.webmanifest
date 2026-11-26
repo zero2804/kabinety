@@ -1,0 +1,42 @@
+{
+  "name": "Свободные кабинеты",
+  "short_name": "Кабинеты",
+  "description": "Какой кабинет свободен, а в каком пара — по общему расписанию",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "lang": "ru",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ],
+  "share_target": {
+    "action": "./share-target",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [{ "name": "files", "accept": ["*/*", "image/*", "application/pdf", "text/*", "application/*", ".xlsx", ".xls", ".docx", ".doc", ".pdf", ".csv", ".svg", ".heic", ".zip"] }]
+    }
+  },
+  "file_handlers": [{
+    "action": "./",
+    "accept": {
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
+      "application/vnd.ms-excel": [".xls"],
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
+      "application/msword": [".doc"],
+      "application/pdf": [".pdf"],
+      "text/csv": [".csv"],
+      "image/png": [".png"],
+      "image/jpeg": [".jpg", ".jpeg"],
+      "image/svg+xml": [".svg"],
+      "application/vnd.oasis.opendocument.spreadsheet": [".ods"],
+      "application/vnd.oasis.opendocument.text": [".odt"]
+    }
+  }]
+}
